@@ -1,18 +1,29 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+/**
+ * src/app/_layout.tsx
+ *
+ * Root layout for the party-na brawler. Locks landscape orientation and hides
+ * the status bar so the game runs full-screen on iOS.
+ */
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { useEffect } from 'react';
+import { StatusBar } from 'react-native';
+import * as ScreenOrientation from 'expo-screen-orientation';
 
-SplashScreen.preventAutoHideAsync();
+import { ThemeProvider, DefaultTheme } from 'expo-router';
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    void ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE_LEFT
+    );
+    StatusBar.setHidden(true);
+    return () => {
+      void ScreenOrientation.unlockAsync();
+      StatusBar.setHidden(false);
+    };
+  }, []);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <ThemeProvider value={DefaultTheme}>{children}</ThemeProvider>
   );
 }
