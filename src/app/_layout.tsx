@@ -3,43 +3,42 @@
  *
  * Root layout for the party-na brawler.
  *
- * Startup must never block on native orientation calls. The app already
- * launches in landscape because `app.json` sets `"orientation": "landscape"`,
- * so the runtime lock below is only a best-effort safeguard. It runs inside a
- * try/catch and is never awaited before the splash screen is dismissed.
+ * IMPORTANT: Expo Router does not pass the child routes to a layout as
+ * `children`. A layout must render a navigator — here `<Slot />` — or nothing
+ * will be displayed (the classic blank-screen bug). The app launches in
+ * landscape natively (`app.json`), so the runtime orientation lock is only a
+ * best-effort safeguard and never blocks the first paint.
  */
 
 import { useEffect } from 'react';
-import { StatusBar } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 
-import { ThemeProvider, DarkTheme } from 'expo-router';
+import { Slot, ThemeProvider, DarkTheme } from 'expo-router';
 
 // Hold the native splash until React has mounted its first frame, so the user
-// never sees a flash of the un-themed root background.
+// never sees an un-themed flash before the menu paints.
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Ignore: the splash may already be hidden (e.g. fast refresh).
 });
 
-// Match the splash/root background to the app's dark theme to avoid a
-// white (or otherwise mismatched) flash while the first screen paints.
+// Neo-Brutalist cream background matching the menus, so the root container is
+// never white while routes mount.
 const AppTheme = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    background: '#0B1020',
-    card: '#0B1020',
+    background: '#FFF3D6',
+    card: '#FFF3D6',
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout() {
   useEffect(() => {
     // Dismiss the splash immediately on mount. Never gate this on the
     // orientation lock, which can be slow or hang on some iOS devices.
     void SplashScreen.hideAsync().catch(() => {});
-
-    StatusBar.setHidden(true);
 
     // Fire-and-forget orientation lock. Any failure is non-fatal because the
     // native manifest already restricts the app to landscape.
@@ -54,5 +53,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     })();
   }, []);
 
-  return <ThemeProvider value={AppTheme}>{children}</ThemeProvider>;
+  return (
+    <ThemeProvider value={AppTheme}>
+      <View style={styles.root}>
+        <Slot />
+      </View>
+    </ThemeProvider>
+  );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#FFF3D6',
+  },
+});

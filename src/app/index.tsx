@@ -1,12 +1,20 @@
 /**
  * src/app/index.tsx — Main menu for the plush-toy arena brawler.
  *
- * Mode selection: Solo Missions, Online 2-Player Room, Local Couch Co-Op.
- * Includes a compact player name input persisted locally via AsyncStorage.
+ * Neo-Brutalist menu with three immediate modes: Solo Missions, Online Room and
+ * Couch Co-Op. The player-name field is persisted locally, but it renders
+ * instantly with a default value and never blocks the first paint.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View, Alert } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -16,32 +24,35 @@ const DEFAULT_NAME = 'PLAYER 1';
 
 export default function HomeScreen() {
   const [name, setName] = useState(DEFAULT_NAME);
-  const [nameLoading, setNameLoading] = useState(true);
+  const [nameLoaded, setNameLoaded] = useState(false);
 
+  // Load the saved name in the background. UI renders immediately with the
+  // default name, so a slow AsyncStorage read can never blank the screen.
   useEffect(() => {
-    // The root layout locks landscape natively (app.json) and hides the status
-    // bar for gameplay. The main menu shows it again; do not force any
-    // orientation flip here, which previously froze the first paint.
-    StatusBar.setHidden(false);
+    let mounted = true;
+    storage
+      .getPlayerName()
+      .then((saved) => {
+        if (mounted && saved) setName(saved);
+      })
+      .finally(() => {
+        if (mounted) setNameLoaded(true);
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  // Load saved name on mount.
+  // Persist edits only after the initial load, so we never overwrite the saved
+  // value with the default during startup.
   useEffect(() => {
-    storage.getPlayerName().then((saved) => {
-      setName(saved || DEFAULT_NAME);
-      setNameLoading(false);
-    });
-  }, []);
-
-  // Persist name whenever it changes.
-  useEffect(() => {
-    if (nameLoading) return;
+    if (!nameLoaded) return;
     void storage.setPlayerName(name);
-  }, [name, nameLoading]);
+  }, [name, nameLoaded]);
 
-  const handleSolo = useCallback(() => {
+  const handleSolo = () => {
     void router.push('/character-select');
-  }, []);
+  };
 
   const handleOnline = () => {
     void router.push('/multi');
@@ -51,201 +62,246 @@ export default function HomeScreen() {
     void router.push(`/game?mode=couch&name=${encodeURIComponent(name)}`);
   };
 
-  const handleSelectCharacter = () => {
-    void router.push('/character-select');
+  const handleProgress = async () => {
+    const stars = await storage.getAllStars();
+    const total = Object.values(stars).reduce((a, b) => a + b, 0);
+    Alert.alert('Progress', `Stars earned: ${total}/15`);
   };
 
   return (
     <View style={styles.container}>
-      <StatusBar style="auto" />
-      <View style={styles.header}>
-        <Text style={styles.title}>PARTY NA</Text>
-        <Text style={styles.subtitle}>Plush Toy Arena Brawler</Text>
+      <StatusBar style="dark" />
+
+      {/* Header: title + player name, side by side to fit landscape. */}
+      <View style={styles.headerRow}>
+        <View style={styles.titleGroup}>
+          <Text style={styles.title}>PARTY NA</Text>
+          <View style={styles.taglinePill}>
+            <Text style={styles.tagline}>PLUSH RUMBLE</Text>
+          </View>
+        </View>
+
+        <View style={styles.nameCard}>
+          <Text style={styles.nameLabel}>PLAYER NAME</Text>
+          <TextInput
+            style={styles.nameInput}
+            value={name}
+            onChangeText={setName}
+            maxLength={14}
+            autoCapitalize="characters"
+            placeholder={DEFAULT_NAME}
+            placeholderTextColor="#8A7F66"
+          />
+          <Text style={styles.nameHint}>{name.length}/14</Text>
+        </View>
       </View>
 
-      {/* Player name input */}
-      <View style={styles.nameCard}>
-        <Text style={styles.nameLabel}>PLAYER NAME</Text>
-        <TextInput
-          style={styles.nameInput}
-          value={name}
-          onChangeText={setName}
-          maxLength={14}
-          autoCapitalize="characters"
-          placeholder={DEFAULT_NAME}
-          placeholderTextColor="#9CA3AF"
-        />
-        <Text style={styles.nameHint}>{name.length}/14</Text>
-      </View>
-
-      <View style={styles.modes}>
-        <TouchableOpacity style={styles.card} onPress={handleSolo} activeOpacity={0.85}>
-          <View style={styles.cardIcon}>🏆</View>
-          <Text style={styles.cardTitle}>Solo Missions</Text>
-          <Text style={styles.cardSub}>5 progressive stages + stars</Text>
+      {/* Three mode buttons — always rendered on mount. */}
+      <View style={styles.modesRow}>
+        <TouchableOpacity
+          style={[styles.modeCard, styles.soloCard]}
+          onPress={handleSolo}
+          activeOpacity={0.9}
+        >
+          <Text style={styles.cardIcon}>🏆</Text>
+          <Text style={styles.cardTitle}>SOLO MISSIONS</Text>
+          <Text style={styles.cardSub}>5 progressive stages</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.card} onPress={handleOnline} activeOpacity={0.85}>
-          <View style={styles.cardIcon}>🌐</View>
-          <Text style={styles.cardTitle}>Online Room</Text>
-          <Text style={styles.cardSub}>2-player via 4-letter code</Text>
+        <TouchableOpacity
+          style={[styles.modeCard, styles.onlineCard]}
+          onPress={handleOnline}
+          activeOpacity={0.9}
+        >
+          <Text style={styles.cardIcon}>🌐</Text>
+          <Text style={styles.cardTitle}>ONLINE ROOM</Text>
+          <Text style={styles.cardSub}>2-player · 4-letter code</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.card} onPress={handleCouch} activeOpacity={0.85}>
-          <View style={styles.cardIcon}>👥</View>
-          <Text style={styles.cardTitle}>Couch Co-Op</Text>
+        <TouchableOpacity
+          style={[styles.modeCard, styles.couchCard]}
+          onPress={handleCouch}
+          activeOpacity={0.9}
+        >
+          <Text style={styles.cardIcon}>👥</Text>
+          <Text style={styles.cardTitle}>COUCH CO-OP</Text>
           <Text style={styles.cardSub}>Same-device split controls</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity style={styles.card} onPress={handleSelectCharacter} activeOpacity={0.85}>
-          <View style={styles.cardIcon}>🎭</View>
-          <Text style={styles.cardTitle}>Select Character</Text>
-          <Text style={styles.cardSub}>Choose your plush fighter</Text>
-        </TouchableOpacity>
       </View>
 
-      <View style={styles.footer}>
-        <TouchableOpacity
-          style={styles.footerBtn}
-          onPress={async () => {
-            const stars = await storage.getAllStars();
-            const total = Object.values(stars).reduce((a, b) => a + b, 0);
-            Alert.alert('Progress', `Stars earned: ${total}/15`);
-          }}
-        >
-          <Text style={styles.footerText}>Check Progress</Text>
+      <View style={styles.footerRow}>
+        <TouchableOpacity style={styles.progressBtn} onPress={handleProgress}>
+          <Text style={styles.progressText}>CHECK PROGRESS</Text>
         </TouchableOpacity>
-      </View>
-
-      <View style={styles.footnote}>
-        <Text style={styles.footnoteText}>iOS • Expo SDK 58 • matter-js • reanimated</Text>
+        <Text style={styles.footnote}>iOS · Expo SDK 58 · matter-js</Text>
       </View>
     </View>
   );
 }
 
+const INK = '#111111';
+const CREAM = '#FFF3D6';
+const HARD_SHADOW = {
+  shadowColor: INK,
+  shadowOffset: { width: 4, height: 4 },
+  shadowOpacity: 1,
+  shadowRadius: 0,
+  elevation: 6,
+} as const;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#111827',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
+    backgroundColor: CREAM,
+    paddingHorizontal: 22,
+    paddingVertical: 16,
+    justifyContent: 'space-between',
   },
-  header: {
+
+  // ---- Header -----------------------------------------------------------
+  headerRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 40,
+    justifyContent: 'space-between',
+    gap: 16,
+  },
+  titleGroup: {
+    flexShrink: 1,
   },
   title: {
-    fontSize: 56,
+    fontSize: 44,
     fontWeight: '900',
-    color: '#FBBF24',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 4,
+    color: INK,
     letterSpacing: 2,
   },
-  subtitle: {
-    fontSize: 18,
-    color: '#E5E7EB',
-    marginTop: 8,
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
+  taglinePill: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    backgroundColor: '#FFD93D',
+    borderWidth: 3,
+    borderColor: INK,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    ...HARD_SHADOW,
   },
+  tagline: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: INK,
+    letterSpacing: 3,
+  },
+
+  // ---- Name field -------------------------------------------------------
   nameCard: {
-    backgroundColor: '#1F2937',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-    marginBottom: 20,
+    width: 250,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 3,
+    borderColor: INK,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 6,
+    ...HARD_SHADOW,
   },
   nameLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  nameInput: {
-    backgroundColor: '#111827',
-    color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '800',
-    textAlign: 'center',
-    textAlignVertical: 'center',
-    height: 52,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#3B82F6',
-    marginBottom: 6,
-  },
-  nameHint: {
     fontSize: 11,
-    color: '#6B7280',
-    textAlign: 'right',
-  },
-  modes: {
-    gap: 20,
-  },
-  card: {
-    width: 300,
-    height: 110,
-    borderRadius: 20,
-    backgroundColor: '#1F2937',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  cardIcon: {
-    fontSize: 40,
+    fontWeight: '900',
+    color: INK,
+    letterSpacing: 1,
     marginBottom: 4,
   },
-  cardTitle: {
-    fontSize: 20,
+  nameInput: {
+    backgroundColor: CREAM,
+    color: INK,
+    fontSize: 18,
     fontWeight: '800',
-    color: '#FFFFFF',
+    textAlign: 'center',
+    height: 38,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: INK,
+  },
+  nameHint: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#6B6047',
+    textAlign: 'right',
+    marginTop: 2,
+  },
+
+  // ---- Mode cards -------------------------------------------------------
+  modesRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 14,
+    flex: 1,
+    marginVertical: 14,
+    maxHeight: 190,
+  },
+  modeCard: {
+    flex: 1,
+    borderWidth: 3,
+    borderColor: INK,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    ...HARD_SHADOW,
+  },
+  soloCard: {
+    backgroundColor: '#FFD93D',
+  },
+  onlineCard: {
+    backgroundColor: '#4D96FF',
+  },
+  couchCard: {
+    backgroundColor: '#6BCB77',
+  },
+  cardIcon: {
+    fontSize: 30,
+  },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: INK,
+    textAlign: 'center',
+    letterSpacing: 0.5,
   },
   cardSub: {
-    fontSize: 13,
-    color: '#9CA3AF',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2B2B2B',
     textAlign: 'center',
   },
-  footer: {
-    marginTop: 40,
+
+  // ---- Footer -----------------------------------------------------------
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  footerBtn: {
-    backgroundColor: '#374151',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+  progressBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 3,
+    borderColor: INK,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    ...HARD_SHADOW,
   },
-  footerText: {
-    color: '#E5E7EB',
-    fontSize: 14,
-    fontWeight: '600',
+  progressText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: INK,
+    letterSpacing: 1,
   },
   footnote: {
-    marginTop: 30,
-  },
-  footnoteText: {
     fontSize: 11,
-    color: '#6B7280',
+    fontWeight: '700',
+    color: '#6B6047',
   },
 });
