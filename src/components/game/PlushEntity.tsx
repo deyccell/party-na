@@ -3,22 +3,21 @@
  *
  * Owns its reanimated shared values (created via useSharedValue at the top
  * level of the useBodyShared hook, never via ref access during render) and
- * registers them with the physics world. Renders PlushCharacter reading its
- * own local shared values.
+ * exposes them to the parent game screen via onSharedReady (invoked in a
+ * layout effect, not during render).
  *
- * Tracks linear velocity (vx/vy) so the parent can derive movement speed for
- * waddle tilt and airborne state for dynamic ground shadow scaling.
- *
- * Exposes its shared values to the parent via onSharedReady (invoked in a
- * layout effect, not during render) so the parent's physics step can update
- * facing direction without reading refs during render.
+ * IMPORTANT: this component must NOT create its own physics world. The game
+ * screen owns the single matter-js world and registers these pre-allocated
+ * shared values with it. Creating a world per entity (the previous behaviour)
+ * spawned N engines + N requestAnimationFrame loops when entering the game and
+ * contributed to native crashes.
  */
 
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 
 import { PlushCharacter } from '@/components/game/PlushCharacter';
-import { usePhysics, BodyShared } from '@/hooks/usePhysics';
+import { BodyShared } from '@/hooks/usePhysics';
 import { CharacterId } from '@/lib/characters';
 
 /** Hook owning a stable set of body shared values. */
@@ -66,10 +65,7 @@ interface PlushEntityProps {
 
 export function PlushEntity({
   id,
-  type,
   character,
-  spawnX,
-  spawnY,
   size,
   controlled,
   tint,
@@ -79,27 +75,11 @@ export function PlushEntity({
   zIndex,
   onSharedReady,
 }: PlushEntityProps) {
-  const physics = usePhysics();
-
   // Stable shared values (same object reference across renders).
   const shared: BodyShared = useBodyShared();
 
-  // Register + spawn matter body once.
-  useEffect(() => {
-    physics.registerShared(id, shared);
-    if (type === 'player') physics.spawnPlayer(id, spawnX, spawnY, character);
-    else if (type === 'bot') physics.spawnBot(id, spawnX, spawnY, character);
-    else if (type === 'boss') physics.spawnBoss(id, spawnX, spawnY);
-    else physics.spawnItem(id, spawnX, spawnY);
-
-    return () => {
-      physics.unregisterShared(id);
-      physics.despawn(id);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [physics, id, type, character, spawnX, spawnY]);
-
-  // Expose shared values to parent after layout (not during render).
+  // Expose shared values to the parent after layout (not during render).
+  // The parent registers them with its single physics world.
   useLayoutEffect(() => {
     if (onSharedReady) onSharedReady(id, shared);
   }, [onSharedReady, id, shared]);
@@ -113,9 +93,10 @@ export function PlushEntity({
       squash={shared}
       speed={shared.speed}
       airborne={shared.airborne}
+      faceX={shared.faceX}
       size={size}
       tint={controlled ? tint : undefined}
-      flipX={flipX || shared.faceX.value < 0}
+      flipX={flipX}
       nameTag={controlled ? nameTag : undefined}
       nameTagColor={controlled ? nameTagColor : undefined}
       zIndex={zIndex}

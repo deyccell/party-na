@@ -25,6 +25,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { Arena } from '@/components/game/Arena';
 import { PlushCharacter } from '@/components/game/PlushCharacter';
 import { PlushEntity } from '@/components/game/PlushEntity';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { VirtualThumbstick } from '@/components/game/VirtualThumbstick';
 import { ActionButtons } from '@/components/game/ActionButtons';
 import { SplitControls } from '@/components/game/SplitControls';
@@ -269,7 +270,7 @@ function RemotePlayer({
   );
 }
 
-export default function GameScreen() {
+function GameScreenContent() {
   const params = useLocalSearchParams<{ mode?: string; stage?: string; character?: string; name?: string }>();
   const mode = (params.mode ?? 'solo') as 'solo' | 'online' | 'couch';
   const stageNum = params.stage ? parseInt(params.stage, 10) : 1;
@@ -344,6 +345,9 @@ export default function GameScreen() {
     ents.forEach((e) => {
       const s = sharedRef.current[e.id];
       if (!s) return;
+      // Register the entity's pre-allocated shared values with the single
+      // physics world so the RAF loop can sync positions into them.
+      physics.registerShared(e.id, s);
       if (e.type === 'player') physics.spawnPlayer(e.id, e.x, e.y, e.character);
       else if (e.type === 'bot') physics.spawnBot(e.id, e.x, e.y, e.character);
       else if (e.type === 'boss') physics.spawnBoss(e.id, e.x, e.y);
@@ -918,3 +922,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 });
+
+/**
+ * Route entry: the entire game is wrapped in an ErrorBoundary so any render
+ * error shows an on-screen fallback instead of crashing to the iOS home screen.
+ */
+export default function GameScreen() {
+  return (
+    <ErrorBoundary>
+      <GameScreenContent />
+    </ErrorBoundary>
+  );
+}

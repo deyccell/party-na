@@ -188,44 +188,64 @@ export function usePhysics(): UsePhysicsReturn {
   }, []);
 
   // Main simulation loop — fixed timestep, runs on JS thread.
+  //
+  // SAFETY: this loop only writes to pre-allocated SharedValues (registered
+  // once per entity) and plain mutable refs. It never calls setState and never
+  // creates new shared values, so it cannot trigger a native UI-thread crash.
   useEffect(() => {
-    const step = (now: number) => {
-      if (pausedRef.current) {
-        lastTimeRef.current = now;
-        rafRef.current = requestAnimationFrame(step);
-        return;
-      }
-      const prev = lastTimeRef.current || now;
-      let delta = (now - prev) / 1000;
-      if (delta > 0.1) delta = 0.1;
-      lastTimeRef.current = now;
-      if (preStepRef.current) preStepRef.current(delta);
-      worldRef.current.step(delta * 1000);
+    let cancelled = false;
 
+    const syncSharedValues = () => {
       const world = worldRef.current;
-      for (const id of Object.keys(sharedRef.current)) {
-        const pb = world.get(id);
-        if (!pb) continue;
+      // for..in avoids allocating a new keys array every frame.
+      for (const id in sharedRef.current) {
         const s = sharedRef.current[id];
+        const pb = world.get(id);
+        if (!pb || !s) continue;
+
         s.x.value = pb.body.position.x;
         s.y.value = pb.body.position.y;
         s.angle.value = pb.body.angle;
+
         const vx = pb.body.velocity.x;
         const vy = pb.body.velocity.y;
         const speed = Math.hypot(vx, vy);
         s.speed.value = speed;
         // Consider "airborne" when moving fast (knocked back / dashing / jumping).
         s.airborne.value = speed > 1.5;
+
         s.sx.value = 1 + (s.sx.value - 1) * 0.82;
         s.sy.value = 1 + (s.sy.value - 1) * 0.82;
         if (Math.abs(s.sx.value - 1) < 0.01) s.sx.value = 1;
         if (Math.abs(s.sy.value - 1) < 0.01) s.sy.value = 1;
       }
+    };
 
+    const step = (now: number) => {
+      if (cancelled) return;
+      try {
+        if (pausedRef.current) {
+          lastTimeRef.current = now;
+        } else {
+          const prev = lastTimeRef.current || now;
+          let delta = (now - prev) / 1000;
+          if (delta > 0.1) delta = 0.1;
+          lastTimeRef.current = now;
+
+          if (preStepRef.current) preStepRef.current(delta);
+          worldRef.current.step(delta * 1000);
+          syncSharedValues();
+        }
+      } catch (error) {
+        // A bad frame must never take down the game or the native UI thread.
+        console.warn('[usePhysics] frame error', error);
+      }
       rafRef.current = requestAnimationFrame(step);
     };
+
     rafRef.current = requestAnimationFrame(step);
     return () => {
+      cancelled = true;
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     };
