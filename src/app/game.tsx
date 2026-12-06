@@ -278,12 +278,20 @@ export default function GameScreen() {
   const stage = STAGES[stageNum] ?? STAGES[1];
 
   useEffect(() => {
-    void ScreenOrientation.lockAsync(
-      ScreenOrientation.OrientationLock.LANDSCAPE_LEFT
-    );
     StatusBar.setHidden(true);
+    try {
+      void ScreenOrientation.lockAsync(
+        ScreenOrientation.OrientationLock.LANDSCAPE_RIGHT
+      ).catch(() => {});
+    } catch {
+      // Orientation lock unavailable — ignore.
+    }
     return () => {
-      void ScreenOrientation.unlockAsync();
+      try {
+        void ScreenOrientation.unlockAsync().catch(() => {});
+      } catch {
+        // Ignore.
+      }
       StatusBar.setHidden(false);
     };
   }, []);

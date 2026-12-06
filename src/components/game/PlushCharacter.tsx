@@ -164,7 +164,7 @@ export function PlushCharacter(props: PlushCharacterProps) {
     return (
       <View style={styles.content}>
         <Image
-          source={{ uri: sprite }}
+          source={sprite}
           style={[styles.sprite, { width: size, height: size }]}
           resizeMode="contain"
         />

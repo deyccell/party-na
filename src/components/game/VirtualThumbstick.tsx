@@ -1,21 +1,23 @@
 /**
  * VirtualThumbstick.tsx — left tactile thumbstick for movement.
  *
- * Uses react-native-gesture-handler PanGestureHandler. Returns a normalized
- * direction vector { x, y } in [-1, 1] plus a `touching` flag. Renders a soft
- * tactile base ring + knob that follows the finger within a deadzone, with a
- * subtle deadzone center so idle input doesn't drift.
+ * Uses the modern react-native-gesture-handler v3 API: `Gesture.Pan()` with a
+ * `<GestureDetector>`. The gesture callbacks run on the JS thread via
+ * `.runOnJS(true)`, so SharedValue updates never crash the native UI thread in
+ * Expo Go (no legacy `PanGestureHandler` / `useAnimatedGestureHandler`).
+ * Returns a normalized direction vector { x, y } in [-1, 1] plus a `touching`
+ * flag. Renders a soft tactile base ring + knob that follows the finger within
+ * a deadzone.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  runOnJS,
 } from 'react-native-reanimated';
-import { PanGestureHandler } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 interface VirtualThumbstickProps {
   /** Callback each frame with normalized direction {x, y} in [-1,1] and touching bool. */
@@ -39,10 +41,11 @@ export function VirtualThumbstick({
   const panY = useSharedValue(0);
   const active = useSharedValue(false);
 
-  const onGestureEvent = useCallback(
-    (e: { nativeEvent: { x: number; y: number } }) => {
-      const nx = e.nativeEvent.x - radius;
-      const ny = e.nativeEvent.y - radius;
+  // JS-thread update: clamp the knob, then report normalized input.
+  const applyPoint = useCallback(
+    (px: number, py: number) => {
+      const nx = px - radius;
+      const ny = py - radius;
       let d = Math.hypot(nx, ny);
       let dx = nx;
       let dy = ny;
@@ -58,23 +61,35 @@ export function VirtualThumbstick({
       panY.value = dy;
       // eslint-disable-next-line react-hooks/immutability
       active.value = true;
-      // Normalized [-1,1]
+
       const normX = d < deadzone ? 0 : dx / maxKnob;
       const normY = d < deadzone ? 0 : dy / maxKnob;
-      runOnJS(onChange)({ x: normX, y: normY, touching: true });
+      onChange({ x: normX, y: normY, touching: true });
     },
     [onChange, radius, maxKnob, deadzone, panX, panY, active],
   );
 
-  const onGestureEnd = useCallback(() => {
+  // Spring the knob home and clear input.
+  const reset = useCallback(() => {
     // eslint-disable-next-line react-hooks/immutability
     panX.value = withSpring(0);
     // eslint-disable-next-line react-hooks/immutability
     panY.value = withSpring(0);
     // eslint-disable-next-line react-hooks/immutability
     active.value = false;
-    runOnJS(onChange)({ x: 0, y: 0, touching: false });
+    onChange({ x: 0, y: 0, touching: false });
   }, [onChange, panX, panY, active]);
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        // Run callbacks on the JS thread — safest path in Expo Go.
+        .runOnJS(true)
+        .onBegin((e) => applyPoint(e.x, e.y))
+        .onUpdate((e) => applyPoint(e.x, e.y))
+        .onFinalize(() => reset()),
+    [applyPoint, reset],
+  );
 
   const knobStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: panX.value }, { translateY: panY.value }],
@@ -82,8 +97,11 @@ export function VirtualThumbstick({
   }));
 
   return (
-    <PanGestureHandler onGestureEvent={onGestureEvent} onHandlerStateChange={onGestureEnd}>
-      <Animated.View style={[styles.container, { width: size, height: size }]} pointerEvents="box-none">
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        style={[styles.container, { width: size, height: size }]}
+        pointerEvents="box-none"
+      >
         {/* Base ring */}
         <View style={[styles.base, { width: size, height: size, borderColor: color }]} />
         {/* Center deadzone dot */}
@@ -91,7 +109,7 @@ export function VirtualThumbstick({
         {/* Knob */}
         <Animated.View style={[styles.knob, { backgroundColor: color }, knobStyle]} />
       </Animated.View>
-    </PanGestureHandler>
+    </GestureDetector>
   );
 }
 

@@ -8,6 +8,8 @@
  * Colors are warm, tactile plush tones inspired by Party Animals.
  */
 
+import type { ImageSourcePropType } from 'react-native';
+
 export type CharacterId = 'capybara' | 'otter' | 'dog' | 'cat' | 'frog';
 
 export interface CharacterDef {
@@ -30,7 +32,7 @@ export interface CharacterDef {
     eye: string;
   };
   /** Custom transparent PNG sprite (required). */
-  sprite: string;
+  sprite: ImageSourcePropType;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterDef> = {
@@ -125,7 +127,7 @@ export const CHARACTER_ORDER: CharacterId[] = [
 ];
 
 /** Resolve the sprite path for a character. */
-export function characterSpritePath(id: CharacterId): string {
+export function characterSpritePath(id: CharacterId): ImageSourcePropType {
   return CHARACTERS[id].sprite;
 }
 

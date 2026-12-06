@@ -52,7 +52,11 @@ function ActionButton({
   const handlePress = () => {
     if (disabled) return;
     pressed.value = withSpring(0);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    } catch {
+      // Haptics unavailable (e.g. simulator) — ignore.
+    }
     onPress();
   };
 

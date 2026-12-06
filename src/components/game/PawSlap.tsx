@@ -90,7 +90,11 @@ export function PawSlap({
   useEffect(() => {
     if (feedback) {
       triggerShake(10);
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      try {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      } catch {
+        // Haptics unavailable (e.g. simulator) — ignore.
+      }
     }
 
     let start = performance.now();
@@ -102,7 +106,11 @@ export function PawSlap({
         raf = requestAnimationFrame(tick);
       } else {
         triggerShake(14);
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        try {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+        } catch {
+          // Haptics unavailable (e.g. simulator) — ignore.
+        }
         if (onExpire) onExpire();
       }
     };

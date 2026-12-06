@@ -10,6 +10,9 @@
  * best-effort safeguard and never blocks the first paint.
  */
 
+// Imported first so gesture-handler initialises before any gesture is used.
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -45,7 +48,7 @@ export default function RootLayout() {
     (async () => {
       try {
         await ScreenOrientation.lockAsync(
-          ScreenOrientation.OrientationLock.LANDSCAPE
+          ScreenOrientation.OrientationLock.LANDSCAPE_RIGHT
         );
       } catch {
         // Best-effort only — keep the app running regardless.
@@ -54,11 +57,13 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <ThemeProvider value={AppTheme}>
-      <View style={styles.root}>
-        <Slot />
-      </View>
-    </ThemeProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <ThemeProvider value={AppTheme}>
+        <View style={styles.root}>
+          <Slot />
+        </View>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
