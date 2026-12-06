@@ -48,7 +48,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       nose: '#5D4037',
       eye: '#1A1A1A',
     },
-    sprite: require('../../../assets/characters/capy.png'),
+    sprite: require('../../assets/characters/capy.png'),
   },
   otter: {
     id: 'otter',
@@ -64,7 +64,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       nose: '#4E342E',
       eye: '#1A1A1A',
     },
-    sprite: require('../../../assets/characters/otter.png'),
+    sprite: require('../../assets/characters/otter.png'),
   },
   dog: {
     id: 'dog',
@@ -80,7 +80,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       nose: '#2B2B2B',
       eye: '#1A1A1A',
     },
-    sprite: require('../../../assets/characters/dog.png'),
+    sprite: require('../../assets/characters/dog.png'),
   },
   cat: {
     id: 'cat',
@@ -96,7 +96,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       nose: '#374151',
       eye: '#1A1A1A',
     },
-    sprite: require('../../../assets/characters/cat.png'),
+    sprite: require('../../assets/characters/cat.png'),
   },
   frog: {
     id: 'frog',
@@ -112,7 +112,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       nose: '#166534',
       eye: '#1A1A1A',
     },
-    sprite: require('../../../assets/characters/frog.png'),
+    sprite: require('../../assets/characters/frog.png'),
   },
 } as const;
 

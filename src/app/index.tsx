@@ -7,7 +7,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View, Alert } from 'react-native';
-import * as ScreenOrientation from 'expo-screen-orientation';
 
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -20,14 +19,10 @@ export default function HomeScreen() {
   const [nameLoading, setNameLoading] = useState(true);
 
   useEffect(() => {
-    void ScreenOrientation.lockAsync(
-      ScreenOrientation.OrientationLock.LANDSCAPE_LEFT
-    );
+    // The root layout locks landscape natively (app.json) and hides the status
+    // bar for gameplay. The main menu shows it again; do not force any
+    // orientation flip here, which previously froze the first paint.
     StatusBar.setHidden(false);
-    return () => {
-      void ScreenOrientation.unlockAsync();
-      StatusBar.setHidden(false);
-    };
   }, []);
 
   // Load saved name on mount.
